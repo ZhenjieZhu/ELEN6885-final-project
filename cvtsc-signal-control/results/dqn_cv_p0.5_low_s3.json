@@ -1,0 +1,213 @@
+{
+ "args": {
+  "method": "dqn_cv",
+  "pen": 0.5,
+  "demand": "low",
+  "seed": 3,
+  "episodes": 200,
+  "out": "results"
+ },
+ "mean": {
+  "avg_wait": 3.841477785208484,
+  "avg_queue": 1.065486594458002,
+  "avg_travel": 56.43519700870608,
+  "throughput": 484.1,
+  "departed": 499.4,
+  "generated": 499.4
+ },
+ "per_test_seed": [
+  {
+   "avg_wait": 3.6566604127579736,
+   "avg_queue": 1.0809761508596782,
+   "avg_travel": 56.26078799249531,
+   "throughput": 516,
+   "departed": 533,
+   "generated": 533
+  },
+  {
+   "avg_wait": 3.7225806451612904,
+   "avg_queue": 0.9595343680709535,
+   "avg_travel": 56.46666666666667,
+   "throughput": 453,
+   "departed": 465,
+   "generated": 465
+  },
+  {
+   "avg_wait": 5.22879684418146,
+   "avg_queue": 1.4711431742508325,
+   "avg_travel": 58.909270216962526,
+   "throughput": 484,
+   "departed": 507,
+   "generated": 507
+  },
+  {
+   "avg_wait": 3.6712871287128714,
+   "avg_queue": 1.0294280955024986,
+   "avg_travel": 56.01782178217822,
+   "throughput": 490,
+   "departed": 505,
+   "generated": 505
+  },
+  {
+   "avg_wait": 3.2843326885880075,
+   "avg_queue": 0.9428095502498612,
+   "avg_travel": 55.170212765957444,
+   "throughput": 499,
+   "departed": 517,
+   "generated": 517
+  },
+  {
+   "avg_wait": 3.6061224489795918,
+   "avg_queue": 0.9789473684210527,
+   "avg_travel": 56.70816326530612,
+   "throughput": 482,
+   "departed": 490,
+   "generated": 490
+  },
+  {
+   "avg_wait": 3.2016806722689077,
+   "avg_queue": 0.8457269700332963,
+   "avg_travel": 54.779411764705884,
+   "throughput": 459,
+   "departed": 476,
+   "generated": 476
+  },
+  {
+   "avg_wait": 4.187739463601533,
+   "avg_queue": 1.2110803324099724,
+   "avg_travel": 57.201149425287355,
+   "throughput": 508,
+   "departed": 522,
+   "generated": 522
+  },
+  {
+   "avg_wait": 3.506276150627615,
+   "avg_queue": 0.9280177187153932,
+   "avg_travel": 55.74267782426778,
+   "throughput": 464,
+   "departed": 478,
+   "generated": 478
+  },
+  {
+   "avg_wait": 4.349301397205589,
+   "avg_queue": 1.207202216066482,
+   "avg_travel": 57.09580838323353,
+   "throughput": 486,
+   "departed": 501,
+   "generated": 501
+  }
+ ],
+ "curve": [
+  {
+   "ep": 1,
+   "train_return": -110.94,
+   "avg_wait": 173.74464177783466,
+   "avg_queue": 44.03584626755358,
+   "avg_travel": 275.6888193082425,
+   "throughput": 370.6666666666667,
+   "departed": 457.3333333333333,
+   "generated": 501.3333333333333
+  },
+  {
+   "ep": 20,
+   "train_return": -60.560000000000045,
+   "avg_wait": 6.234131963548492,
+   "avg_queue": 1.7331888599755636,
+   "avg_travel": 57.766901132510185,
+   "throughput": 486.0,
+   "departed": 501.3333333333333,
+   "generated": 501.3333333333333
+  },
+  {
+   "ep": 40,
+   "train_return": -56.38000000000002,
+   "avg_wait": 5.733127019150882,
+   "avg_queue": 1.5941217630916233,
+   "avg_travel": 57.51712748965855,
+   "throughput": 486.6666666666667,
+   "departed": 501.3333333333333,
+   "generated": 501.3333333333333
+  },
+  {
+   "ep": 60,
+   "train_return": -51.68000000000003,
+   "avg_wait": 4.172799121566499,
+   "avg_queue": 1.1605210334899363,
+   "avg_travel": 55.653765135330694,
+   "throughput": 486.3333333333333,
+   "departed": 501.3333333333333,
+   "generated": 501.3333333333333
+  },
+  {
+   "ep": 80,
+   "train_return": -36.82,
+   "avg_wait": 3.8444077074799665,
+   "avg_queue": 1.0700692023858929,
+   "avg_travel": 55.40673713732813,
+   "throughput": 486.0,
+   "departed": 501.3333333333333,
+   "generated": 501.3333333333333
+  },
+  {
+   "ep": 100,
+   "train_return": -41.24000000000004,
+   "avg_wait": 6.960636860475919,
+   "avg_queue": 1.9272385945925163,
+   "avg_travel": 60.0767300212491,
+   "throughput": 487.0,
+   "departed": 501.3333333333333,
+   "generated": 501.3333333333333
+  },
+  {
+   "ep": 120,
+   "train_return": -35.56000000000001,
+   "avg_wait": 4.080703694934112,
+   "avg_queue": 1.1359388615927335,
+   "avg_travel": 55.78618216069273,
+   "throughput": 486.0,
+   "departed": 501.3333333333333,
+   "generated": 501.3333333333333
+  },
+  {
+   "ep": 140,
+   "train_return": -33.17999999999999,
+   "avg_wait": 5.130674005417066,
+   "avg_queue": 1.427663528023779,
+   "avg_travel": 57.49292058804054,
+   "throughput": 485.6666666666667,
+   "departed": 501.3333333333333,
+   "generated": 501.3333333333333
+  },
+  {
+   "ep": 160,
+   "train_return": -50.54000000000002,
+   "avg_wait": 4.943767088789069,
+   "avg_queue": 1.3754575709459018,
+   "avg_travel": 57.48114982568212,
+   "throughput": 484.6666666666667,
+   "departed": 501.3333333333333,
+   "generated": 501.3333333333333
+  },
+  {
+   "ep": 180,
+   "train_return": -46.120000000000054,
+   "avg_wait": 3.6356882737973364,
+   "avg_queue": 1.011657405393048,
+   "avg_travel": 55.57711413573065,
+   "throughput": 486.3333333333333,
+   "departed": 501.3333333333333,
+   "generated": 501.3333333333333
+  },
+  {
+   "ep": 200,
+   "train_return": -32.45999999999998,
+   "avg_wait": 3.735325771911556,
+   "avg_queue": 1.038416039712329,
+   "avg_travel": 55.67061323722877,
+   "throughput": 487.3333333333333,
+   "departed": 501.3333333333333,
+   "generated": 501.3333333333333
+  }
+ ],
+ "wall_s": 25.91799235343933
+}

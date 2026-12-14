@@ -1,0 +1,228 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{microtype,graphicx,booktabs,amsmath,amssymb,hyperref}
+\usepackage[accepted]{icml2025}
+\makeatletter\renewcommand{\ICML@appearing}{\textit{ELEN E6885 Introduction to Reinforcement Learning, Final Project Report, Columbia University, Fall 2026.}}\makeatother
+\icmltitlerunning{Connected-Vehicle Penetration and Asymmetric Training for RL Signal Control}
+
+\begin{document}
+\twocolumn[
+\icmltitle{How Much Do Connected Vehicles Need to See? Penetration Rate and\\ Asymmetric Training for Reinforcement-Learning Signal Control}
+\begin{icmlauthorlist}
+\icmlauthor{Nuo Shi}{cu}
+\icmlauthor{Zhenjie Zhu}{cu}
+\end{icmlauthorlist}
+\icmlaffiliation{cu}{Department of Electrical Engineering, Columbia University (UNIs: ns4106, zz3558)}
+\icmlcorrespondingauthor{Nuo Shi}{ns4106@columbia.edu}
+\icmlcorrespondingauthor{Zhenjie Zhu}{zz3558@columbia.edu}
+\icmlkeywords{reinforcement learning, traffic signal control, connected vehicles, partial observability}
+\vskip 0.3in
+]
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+Reinforcement-learning (RL) signal controllers are usually trained and tested with a full view of every vehicle, but in practice only the fraction $p$ of vehicles that are connected (CVs) reports its position and speed. We study, on a single SUMO intersection, (i) how much a DQN controller loses when it only observes CVs at $p\in\{10,30,50\}\%$, and (ii) whether \emph{asymmetric training}, in which a teacher sees all vehicles during training while the deployed student sees only CVs, recovers the loss. This idea is inspired by CVLight \cite{mo2022cvlight}; our study is a small, independent re-implementation of the setting and not a reproduction of that paper. Over 10 independent training seeds at three demand levels we find that (1) the loss from partial observation is clear at $p=10\%$ but small from $p=30\%$ on; (2) a teacher--student asymmetric DQN gives no consistent benefit, and is worse than a plain CV-only DQN in two of 18 significance tests (none survives a Holm correction); (3) judging controllers by waiting time alone, which is also the training signal, overstates the learned controllers at high demand: Max-Pressure obtains lower travel time and higher throughput, and the learned controllers leave about four times as many vehicles waiting outside the network, whose delay neither the metric nor the reward counts. We report these negative and mixed results together with all code and per-run outputs (\url{https://github.com/ZhenjieZhu/ELEN6885-final-project}).
+\end{abstract}
+
+\section{Introduction}
+Adaptive traffic signal control (TSC) with deep RL has produced controllers that outperform fixed-time and Max-Pressure baselines in simulation \cite{wei2018intellilight,wei2019presslight,ault2021reinforcement}. Most of this work assumes loop-detector-like full information about all vehicles. Connected vehicles (CVs) are a cheaper data source, but at deployment only a fraction of vehicles are CVs. CVLight \cite{mo2022cvlight} trains decentralized controllers that use only CV data and proposes an asymmetric actor-critic (Asym-A2C): the critic sees CVs and non-CVs during training, while the actor sees CVs only.
+
+We ask two focused questions on the simplest possible testbed: \textbf{Q1} how fast does a learned controller degrade as the CV penetration rate falls, and \textbf{Q2} does privileged full-observation information at training time help a CV-only controller at deployment? We use a single intersection, which removes network-level effects and makes it possible to run many seeds.
+
+\section{Related Work}
+\textbf{RL for signal control.} IntelliLight \cite{wei2018intellilight} and PressLight \cite{wei2019presslight} learn phase selection from observed queues; PressLight uses a Max-Pressure-inspired state and reward \cite{varaiya2013max}. RESCO \cite{ault2021reinforcement} is a SUMO benchmark of such methods. These assume all vehicles are observed. \textbf{Connected vehicles.} CVLight \cite{mo2022cvlight} is the closest work: it studies 2$\times$2 and 5$\times$5 grids and a real network, trains at 10\% penetration, and reports that Asym-A2C is at least as good as a symmetric variant, with the largest reported gain in one sensitivity test (minimum green 5\,s at 10\% penetration); in its main table the two differ by less than the reported standard deviation. \textbf{Asymmetric training.} Giving the value function privileged information that the policy does not have at test time comes from robotics \cite{pinto2018asymmetric}. Our setting differs from CVLight in being a single intersection, using DQN-based distillation as the main method, and training and testing at the same penetration rate, so the numbers are not comparable.
+
+\section{Novel Contribution}
+\begin{itemize}\setlength\itemsep{1pt}
+\item \textbf{A controlled CV benchmark.} A reproducible single-intersection SUMO environment in which every vehicle is marked as connected or not, with full and CV-only observations of the same traffic and a reward that always uses all vehicles (Section~\ref{sec:setup}).
+\item \textbf{Asymmetric DQN.} A value-based teacher--student variant of the asymmetric-training idea (Algorithm~\ref{alg:asym}), in which a full-observation teacher is distilled into a CV-only student; plus an asymmetric actor--critic in the spirit of Asym-A2C.
+\item \textbf{A multi-seed study with negative results.} 260 runs (10 training seeds for DQN, 5 for A2C, plus 60 supplementary self-iteration runs) with significance tests, which find that asymmetric training does \emph{not} help consistently in this setting.
+\item \textbf{A metric pitfall.} Evidence that waiting time, the quantity closest to the training reward, misleads at high demand because vehicles that cannot enter the network are invisible to both the metric and the reward (Section~\ref{sec:metric}).
+\end{itemize}
+
+\section{Setup and Methods}\label{sec:setup}
+\textbf{Environment.} A single four-approach SUMO \cite{lopez2018sumo} intersection (one lane per approach, 300\,m arms, 20\% of vehicles turn), two phases (NS/EW green, left turns permissive), yellow 3\,s, minimum green 5\,s, maximum green 40\,s, a decision every 5\,s, and 1800\,s episodes (simulated with libsumo). Demand is time-varying (NS-heavy $\rightarrow$ balanced $\rightarrow$ EW-heavy, 600\,s each) with mean per-approach flows of 250/400/475 veh/h (low/medium/high). Each vehicle is a CV with probability $p$, drawn independently per episode. Arrival times and CV marks are drawn from one random stream in which every vehicle consumes a CV draw, so for a given seed the arrival process is identical at every $p$ and for every method (common random numbers). At high demand some vehicles cannot enter the network because the entry lane is full; the share depends on the controller (Max-Pressure inserts 99\% of vehicles, DQN-full 97\%, CV-only DQN at $p=10\%$ 94\%; 99--100\% at low and medium demand for all controllers).
+
+\textbf{MDP formulation.} We model control as a partially observed MDP. The true state $s_t$ is the full traffic configuration. Every $\Delta=5$\,s the agent picks an action $a_t\in\{\text{NS green},\text{EW green}\}$; a change of phase inserts a 3\,s yellow, and the minimum (5\,s) and maximum (40\,s) green constraints override the action when violated. The 11-dimensional observation contains, for each approach, the vehicle count and halting-vehicle count on the incoming lane (divided by the lane capacity of 40 vehicles), the current phase (one-hot), and elapsed green time. The full observation $o^{\text{full}}$ counts all vehicles; the CV observation $o^{\text{cv}}$ counts CVs only, with no rescaling by $p$. The reward is always computed from all vehicles: $r_t=-\tfrac{1}{10}\,\overline{h}_t$, where $\overline{h}_t$ is the halting vehicles on the incoming lanes, summed over the seconds of the decision interval (including any yellow) and divided by $\Delta$. The discount is $\gamma=0.95$ per decision. An episode has at most 360 decisions; its end is a time limit, which we treat as terminal.
+
+\textbf{Controllers.} \emph{Fixed-time}: 30\,s per phase. \emph{Max-Pressure}: on a single intersection whose exits are unobstructed, pressure reduces to the number of vehicles upstream, so at every decision the controller picks the axis (NS or EW) whose two incoming lanes hold more vehicles, moving or halted, with ties broken in favor of NS (full observation; also a CV-only version that counts only CVs). \emph{DQN}: double DQN \cite{mnih2015human,vanhasselt2016double}, 2$\times$64 tanh MLP, Adam (lr $10^{-3}$), Huber TD loss, replay 20k, batch 64. Training runs for 200 episodes with a new random demand seed each episode; after each episode we take 45 gradient steps (once the buffer holds 1000 transitions) and copy the target network every 3 episodes; $\epsilon$ decays linearly from 1 to 0.05 over the first 76 episodes. \emph{DQN-full} uses $o^{\text{full}}$; \emph{DQN-CV} uses $o^{\text{cv}}$. All hyper-parameters are listed in Appendix~\ref{app:hp}.
+
+\textbf{Asymmetric DQN (teacher--student).} A teacher $Q^T(o^{\text{full}},a)$ is trained with the double-DQN loss on the full observation. The student $Q^S(o^{\text{cv}},a)$ is trained only by regression onto the teacher, $\mathcal{L}_S=\mathbb{E}\,\|Q^S(o^{\text{cv}},\cdot)-Q^T(o^{\text{full}},\cdot)\|_2^2$, with no TD loss of its own. Transitions are collected by the $\epsilon$-greedy student, so the student sees only $o^{\text{cv}}$ when acting; the teacher is used only in training (Algorithm~\ref{alg:asym}). The minimizer of $\mathcal{L}_S$ is $\mathbb{E}[Q^T(o^{\text{full}},\cdot)\mid o^{\text{cv}}]$, i.e.\ the teacher's values averaged over the traffic states consistent with the CV observation. \textbf{Asymmetric A2C.} Following the idea of Asym-A2C, the critic $V(o^{\text{full}})$ is trained with GAE ($\lambda=0.95$, \cite{schulman2016gae}) and the actor $\pi(a|o^{\text{cv}})$ uses CVs only \cite{mnih2016asynchronous}; the symmetric variants use the same observation for both networks. A2C takes one full-batch gradient step per episode (200 in total, against about 9{,}000 for DQN), so it receives far less optimization than DQN. This is our own implementation, not CVLight's code.
+
+\begin{algorithm}[t]
+\caption{Asymmetric (teacher--student) DQN}\label{alg:asym}
+\begin{algorithmic}
+\STATE Initialize teacher $Q^T$, target $\bar Q^T$, student $Q^S$, replay $\mathcal{D}$
+\FOR{episode $=1$ {\bfseries to} 200}
+\STATE Reset with a new demand seed; observe $(o^{\text{cv}}_0, o^{\text{full}}_0)$
+\FOR{each decision $t$}
+\STATE $a_t\leftarrow\epsilon$-greedy w.r.t.\ $Q^S(o^{\text{cv}}_t,\cdot)$
+\STATE Step; store $(o^{\text{cv}}_t,o^{\text{full}}_t,a_t,r_t,o^{\text{cv}}_{t+1},o^{\text{full}}_{t+1})$ in $\mathcal{D}$
+\ENDFOR
+\FOR{45 gradient steps}
+\STATE Sample a batch from $\mathcal{D}$
+\STATE $y\leftarrow r+\gamma\,\bar Q^T\!\big(o^{\text{full}}_{t+1},\arg\max_{a'}Q^T(o^{\text{full}}_{t+1},a')\big)$
+\STATE Minimize $\text{Huber}\big(Q^T(o^{\text{full}}_t,a_t)-y\big)$
+\STATE \hspace{1.6em}$+\,\|Q^S(o^{\text{cv}}_t,\cdot)-\mathrm{sg}[Q^T(o^{\text{full}}_t,\cdot)]\|_2^2$
+\ENDFOR
+\STATE Every 3 episodes: $\bar Q^T\leftarrow Q^T$
+\ENDFOR
+\STATE \textbf{Deploy} $Q^S$ greedily on $o^{\text{cv}}$ only
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{Evaluation protocol.} After training, the greedy policy is evaluated on 10 test seeds shared by all methods (different from all training seeds); the per-run result is the average over these seeds. We report the mean $\pm$ standard deviation over independent training seeds (10 for DQN, 5 for A2C; fixed-time and Max-Pressure have no training randomness, so no deviation is shown). Metrics: average waiting time (halted vehicle-seconds on incoming lanes divided by vehicles departed), average travel time (unfinished trips counted up to the end of the episode), and throughput. All three are computed over vehicles that entered the network; the delay of vehicles still waiting to enter is not counted. Comparisons between asymmetric and CV-only DQN use Welch $t$-tests; we report uncorrected $p$-values and also Holm-corrected ones within each family of tests.
+
+\section{Results}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_wait_vs_pen.pdf}
+\caption{Waiting time (top) and travel time (bottom) versus CV penetration. Markers: mean $\pm$ std over 10 training seeds. Horizontal lines: controllers that see all vehicles.}\label{fig:pen}
+\end{figure*}
+\begin{table*}[t]
+\caption{Average waiting time (s), mean $\pm$ std over 10 training seeds.}\label{tab:wait}
+\centering\small
+\begin{tabular}{l ccc cc cc cc}
+\toprule
+& & & & \multicolumn{2}{c}{$p=10\%$} & \multicolumn{2}{c}{$p=30\%$} & \multicolumn{2}{c}{$p=50\%$}\\
+\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+Demand & Fixed & Max-P. & DQN-full & CV-only & Asym. & CV-only & Asym. & CV-only & Asym.\\
+\midrule
+Low & 11.3 & 5.1 & 3.3\,$\pm$\,0.2 & 5.6\,$\pm$\,0.8 & 5.4\,$\pm$\,0.6 & 4.4\,$\pm$\,0.6 & 5.2\,$\pm$\,1.5 & 4.1\,$\pm$\,0.4 & 4.1\,$\pm$\,0.3 \\
+Medium & 36.6 & 16.1 & 10.0\,$\pm$\,1.4 & 16.1\,$\pm$\,4.3 & 14.1\,$\pm$\,1.7 & 11.9\,$\pm$\,2.1 & 12.4\,$\pm$\,0.8 & 10.4\,$\pm$\,1.7 & 12.9\,$\pm$\,3.3 \\
+High & 63.7 & 28.7 & 18.3\,$\pm$\,1.3 & 22.0\,$\pm$\,3.6 & 21.3\,$\pm$\,1.3 & 20.3\,$\pm$\,1.9 & 19.3\,$\pm$\,0.7 & 19.4\,$\pm$\,1.8 & 19.5\,$\pm$\,0.8 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+\begin{table*}[t]
+\caption{Average travel time (s), same protocol as Table~\ref{tab:wait} (no significance marking).}\label{tab:travel}
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l ccc cc cc cc}
+\toprule
+& & & & \multicolumn{2}{c}{$p=10\%$} & \multicolumn{2}{c}{$p=30\%$} & \multicolumn{2}{c}{$p=50\%$}\\
+\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+Demand & Fixed & Max-P. & DQN-full & CV-only & Asym. & CV-only & Asym. & CV-only & Asym.\\
+\midrule
+Low & 64.7 & 56.7 & 55.5\,$\pm$\,0.3 & 59.9\,$\pm$\,1.3 & 59.4\,$\pm$\,0.7 & 57.4\,$\pm$\,0.9 & 58.2\,$\pm$\,1.9 & 56.8\,$\pm$\,0.4 & 56.6\,$\pm$\,0.4 \\
+Medium & 103.9 & 80.4 & 70.5\,$\pm$\,4.5 & 87.2\,$\pm$\,14.1 & 88.0\,$\pm$\,7.8 & 76.3\,$\pm$\,6.7 & 76.8\,$\pm$\,3.2 & 71.0\,$\pm$\,4.3 & 77.8\,$\pm$\,7.4 \\
+High & 148.4 & 118.7 & 131.5\,$\pm$\,21.5 & 137.9\,$\pm$\,25.0 & 165.2\,$\pm$\,24.6 & 135.2\,$\pm$\,30.8 & 145.2\,$\pm$\,17.2 & 129.2\,$\pm$\,33.4 & 146.4\,$\pm$\,22.6 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{Q1: effect of penetration.} Tables~\ref{tab:wait}--\ref{tab:travel} and Figure~\ref{fig:pen} show that the CV-only DQN approaches the full-observation DQN as $p$ grows. At medium demand its waiting time is 16.1, 11.9 and 10.4\,s at $p=10,30,50\%$ against 10.0\,s with full observation, i.e.\ 60\% worse at $p=10\%$ but only 4\% worse at $p=50\%$ (travel time 87.2, 76.3, 71.0 against 70.5\,s). The same ordering holds at low demand (5.6, 4.4, 4.1 against 3.3\,s). The variance across training seeds is large at $p=10\%$ (e.g.\ $\pm 4.3$\,s at medium demand), so the 10\% results are less reliable than the means suggest. Max-Pressure with CV-only counts degrades more than DQN (medium demand: 24.7, 16.6, 16.2\,s waiting time). Rescaling the counts by $1/p$ would not change its decisions, since both axes are scaled by the same factor; the loss comes from the sampling noise in the CV counts, including ties when no CV is present, which are resolved toward NS. At low and medium demand, DQN-CV with $p\geq 30\%$ matches or beats Max-Pressure with full observation in travel time (medium: 76.3 and 71.0 against 80.4\,s).
+
+\textbf{Q2: asymmetric training.} Asymmetric DQN is not consistently better than CV-only DQN. Across 3 demand levels, 3 penetration rates and 2 metrics (18 Welch tests, uncorrected) the only two with $p<0.05$ are in the \emph{wrong} direction for asymmetric training: medium demand at $p=50\%$ (travel time $+6.8$\,s, $p=0.024$) and high demand at $p=10\%$ (travel time $+27.4$\,s, $p=0.024$); with 18 tests, one such result would be expected by chance, and after a Holm correction over the 18 tests neither remains significant (adjusted $p=0.43$ for both). The most favorable cases, medium demand at $p=10\%$ (waiting time $-2.0$\,s, $p=0.19$) and high demand at $p=30\%$ ($-1.0$\,s, $p=0.13$), are not significant. For A2C (medium demand, 5 seeds) the symmetric and asymmetric variants are also not separable (waiting time 18.8 vs 18.2, 17.3 vs 16.3, 15.3 vs 16.7\,s at $p=10,30,50\%$ with standard deviations of 1.5--3.5\,s). A2C is worse than DQN overall (full observation: 14.4 vs 10.0\,s), but with one gradient step per episode it is trained with far fewer updates than DQN, so this is not a fair comparison of the two algorithms. The CV-only A2C at $p=10\%$ gave identical results for all 5 training seeds: in every seed the greedy policy reached the same evaluation value (18.4\,s on the curve seeds) within 20--60 episodes and never changed afterwards, although the sampled training returns kept varying. The greedy actor therefore collapsed to the same deterministic behavior in every seed; we did not identify which behavior this is.
+
+\textbf{Metric caveat at high demand.}\label{sec:metric} At high demand DQN-full has lower waiting time than Max-Pressure (18.3 vs 28.7\,s), but higher travel time (131.5 vs 118.7\,s) and lower throughput (838 vs 865 vehicles). Table~\ref{tab:notins} shows one mechanism behind this. Of the 948 vehicles generated per episode, Max-Pressure leaves 7.2 that never enter the network, DQN-full 27.6 and the CV-only and asymmetric DQNs at $p=10\%$ 53.9 and 46.2. A vehicle that cannot enter waits in SUMO's insertion queue, upstream of the 300\,m lane, outside the region measured by the reward and by all three metrics. The reward and the waiting-time metric therefore cannot see this congestion, and the halting count they use is bounded by the lane capacity. Waiting time is closely related to the training reward, whereas travel time and throughput are not optimized directly. The learned controllers can therefore look good on waiting time partly by letting queues spill back beyond the measured lane. We have not quantified how much of the gap this explains, and we do not claim that DQN beats Max-Pressure at high demand. At low and medium demand almost all vehicles enter for every controller (Table~\ref{tab:notins}), so the comparison there is not affected.
+
+\begin{table}[t]
+\caption{Vehicles per episode that never entered the network at high demand (mean $\pm$ std over training seeds; 948 generated). Full table in Appendix~\ref{app:tables}.}\label{tab:notins}
+\centering\small
+\begin{tabular}{lcc}
+\toprule
+Controller & not inserted & throughput\\
+\midrule
+Max-Pressure & 7.2 & 865 \\
+Fixed-time & 21.4 & 844 \\
+DQN-full & 27.6\,$\pm$\,8.6 & 838\,$\pm$\,21 \\
+DQN-CV, $p=10\%$ & 53.9\,$\pm$\,20.0 & 803\,$\pm$\,24 \\
+Asym.\ DQN, $p=10\%$ & 46.2\,$\pm$\,11.3 & 795\,$\pm$\,23 \\
+DQN-CV, $p=50\%$ & 31.2\,$\pm$\,20.3 & 832\,$\pm$\,42 \\
+Asym.\ DQN, $p=50\%$ & 33.4\,$\pm$\,8.4 & 820\,$\pm$\,23 \\
+\bottomrule
+\end{tabular}
+\end{table} An earlier, over-saturated high-demand setting (550 veh/h; 11\% of vehicles never entered the network) gave a significant asymmetric advantage in waiting time, which disappeared once we lowered demand so that nearly all vehicles enter; we kept these runs in the repository (\texttt{results\_oversat550/}) as a reminder that this metric depends on how the demand is calibrated.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_curves.pdf}
+\caption{Waiting time on 3 held-out seeds during training (mean $\pm$ std over 10 training seeds, $p=10\%$). The asymmetric student reaches low waiting time earlier, but the final values coincide.}\label{fig:curves}
+\end{figure}
+
+\textbf{Learning speed.} Figure~\ref{fig:curves} shows that DQN-full learns fastest. The one place where the teacher helps is early training at $p=10\%$: after 40, 60, 80 and 100 episodes the greedy asymmetric student has a mean waiting time of 24.4, 18.7, 20.6 and 17.8\,s at medium demand (CV-only: 64.9, 29.6, 26.0, 18.0\,s) and 29.3, 28.1, 25.7 and 20.6\,s at high demand (CV-only: 53.5, 58.0, 50.9, 30.0\,s). Both reach the same level by the end of training. These curve points are greedy evaluations of intermediate checkpoints on only 3 seeds, so we regard the faster start as suggestive and not tested.
+
+\textbf{Self-iteration (supplementary).} We also tried a self-iterated variant: three rounds of 200 episodes in which the student is re-initialized at the start of each round while the teacher and replay memory are kept. Over 12 comparisons against the CV-only student (2 demands $\times$ 3 penetrations $\times$ 2 metrics, $n=10$), one is significant at $p<0.05$ in favor of iteration (high demand, 30\%, waiting time, $p=0.039$), and none is significant in the other direction. In 7 of 12 cases iteration is numerically worse (e.g.\ medium demand, 10\%, travel time 94.6 vs.\ 87.2\,s). Against the asymmetric student, one of 12 is significant ($p=0.044$). Given 24 uncorrected tests (none significant after a Holm correction, smallest adjusted $p=0.94$), we conclude that self-iteration gives no reliable gain here.
+
+\section{Discussion, Limitations and Conclusion}
+A plausible explanation of the weak asymmetric effect is that in a single intersection with 11 low-dimensional features, the CV counts are an unbiased but noisy sample of the full counts, so a CV-only DQN can learn from its own TD signal almost as well as a student distilled from the teacher; the teacher's extra information (the non-CV vehicles) does not change the optimal action much. We have not tested this explanation. Larger networks, where CVLight evaluated its method, or observations with richer spatial information might behave differently.
+
+\textbf{Limitations.} (1) A single intersection with two phases and fixed geometry. (2) 200 training episodes and one hyper-parameter setting per method, with no tuning for the asymmetric loss (e.g.\ a mix of TD and distillation losses for the student); A2C in particular receives far fewer gradient updates than DQN. (3) The waiting-time metric favors the training objective; at high demand 3--6\% of vehicles are not inserted under the learned controllers, and neither the reward nor the metrics count their delay. Adding this insertion delay to both is the most important fix for future work. (4) Welch tests with $n=10$ per group; the non-significant differences are not evidence of equivalence. (5) Max-Pressure is count-based on a single intersection with no hysteresis and so is a weak form of the method. (6) The time limit at the end of an episode is treated as terminal, which slightly biases the values of the last decisions. (7) Our asymmetric DQN is not CVLight's method and our results should not be read as a replication or refutation of it.
+
+\textbf{Conclusion.} On a single SUMO intersection, a CV-only DQN loses a clear amount of performance at 10\% penetration and little at 30\% or more, while teacher--student asymmetric training gives no consistent improvement in final performance (it only speeds up early training), and evaluation on waiting time alone can mislead at high demand, where the learned controllers push congestion outside the measured network. All code, configs and per-run results are available at \url{https://github.com/ZhenjieZhu/ELEN6885-final-project}.
+
+\section*{Statement of Contributions}
+This project was completed jointly by Nuo Shi and Zhenjie Zhu, who together designed the study, implemented the environment and controllers, ran and analyzed the experiments, and wrote this report. An AI assistant (Claude) was used for coding, running experiments and drafting text under the authors' direction.
+
+\bibliography{refs}
+\bibliographystyle{icml2025}
+
+\newpage
+\appendix
+\onecolumn
+\section{Hyper-parameters}\label{app:hp}
+\begin{table}[h]
+\centering\small
+\begin{tabular}{ll}
+\toprule
+\multicolumn{2}{l}{\emph{Environment}}\\
+Decision interval / yellow / min.\ green / max.\ green & 5\,s / 3\,s / 5\,s / 40\,s\\
+Episode length; decisions per episode & 1800\,s; at most 360\\
+Demand (mean veh/h per approach) & 250 / 400 / 475; profile $\times$(1.4,0.6), (1,1), (0.6,1.4) for NS/EW per 600\,s\\
+Turning probability; lane length & 0.2; 300\,m (capacity 40 vehicles)\\
+\midrule
+\multicolumn{2}{l}{\emph{DQN (all variants)}}\\
+Network & MLP 11--64--64--2, tanh\\
+Optimizer; learning rate; gradient clip & Adam; $10^{-3}$; norm 5\\
+Discount $\gamma$; TD loss & 0.95; Huber, double DQN\\
+Replay size; batch; warm-up & 20{,}000; 64; 1000 transitions\\
+Gradient steps; target update & 45 after each episode; every 3 episodes\\
+Exploration & $\epsilon$ linear $1\rightarrow0.05$ over 76 episodes (self-iteration rounds 2--3: $0.3\rightarrow0.05$)\\
+Episodes & 200 (self-iteration: $3\times200$)\\
+Asymmetric student loss & MSE to teacher $Q$-values (stop-gradient), no TD term\\
+\midrule
+\multicolumn{2}{l}{\emph{A2C (all variants)}}\\
+Networks & separate actor and critic MLPs, 11--64--64, tanh\\
+Optimizer; learning rate; gradient clip & Adam (shared); $10^{-3}$; norm 1\\
+$\gamma$; GAE $\lambda$; entropy coef.; value coef. & 0.95; 0.95; 0.01; 0.5\\
+Updates & one full-batch step per episode, normalized advantages\\
+\midrule
+\multicolumn{2}{l}{\emph{Protocol}}\\
+Training seeds & 10 (DQN), 5 (A2C)\\
+Test seeds; learning-curve seeds & 10 (1000--1009); 3 (2000--2002), disjoint from training seeds\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Additional tables}\label{app:tables}
+\begin{table}[h]
+\caption{Throughput (vehicles that finished their trip per episode), mean $\pm$ std over 10 training seeds.}
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l ccc cc cc cc}
+\toprule
+& & & & \multicolumn{2}{c}{$p=10\%$} & \multicolumn{2}{c}{$p=30\%$} & \multicolumn{2}{c}{$p=50\%$}\\
+\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+Demand & Fixed & Max-P. & DQN-full & CV-only & Asym. & CV-only & Asym. & CV-only & Asym.\\
+\midrule
+Low & 482.9 & 484.6 & 484.7\,$\pm$\,0.4 & 481.9\,$\pm$\,1.6 & 482.9\,$\pm$\,1.0 & 484.0\,$\pm$\,0.6 & 483.8\,$\pm$\,0.3 & 483.8\,$\pm$\,0.4 & 484.1\,$\pm$\,0.5 \\
+Medium & 744.6 & 768.2 & 771.0\,$\pm$\,1.7 & 753.9\,$\pm$\,20.9 & 758.2\,$\pm$\,3.4 & 768.9\,$\pm$\,3.6 & 768.5\,$\pm$\,3.9 & 771.8\,$\pm$\,1.4 & 766.5\,$\pm$\,9.5 \\
+High & 843.9 & 865.2 & 837.8\,$\pm$\,21.0 & 803.0\,$\pm$\,24.3 & 794.9\,$\pm$\,22.8 & 830.2\,$\pm$\,38.7 & 816.6\,$\pm$\,16.6 & 832.0\,$\pm$\,42.1 & 819.5\,$\pm$\,22.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[h]
+\caption{Vehicles per episode that never entered the network, mean $\pm$ std over 10 training seeds (generated per episode: 499 / 801 / 948 at low / medium / high demand).}
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l ccc cc cc cc}
+\toprule
+& & & & \multicolumn{2}{c}{$p=10\%$} & \multicolumn{2}{c}{$p=30\%$} & \multicolumn{2}{c}{$p=50\%$}\\
+\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+Demand & Fixed & Max-P. & DQN-full & CV-only & Asym. & CV-only & Asym. & CV-only & Asym.\\
+\midrule
+Low & 0.0 & 0.0 & 0.0\,$\pm$\,0.0 & 0.0\,$\pm$\,0.0 & 0.0\,$\pm$\,0.0 & 0.0\,$\pm$\,0.0 & 0.0\,$\pm$\,0.0 & 0.0\,$\pm$\,0.1 & 0.0\,$\pm$\,0.0 \\
+Medium & 4.4 & 0.1 & 0.1\,$\pm$\,0.1 & 2.9\,$\pm$\,8.1 & 0.3\,$\pm$\,0.3 & 0.0\,$\pm$\,0.1 & 0.1\,$\pm$\,0.1 & 0.1\,$\pm$\,0.1 & 1.2\,$\pm$\,3.8 \\
+High & 21.4 & 7.2 & 27.6\,$\pm$\,8.6 & 53.9\,$\pm$\,20.0 & 46.2\,$\pm$\,11.3 & 30.7\,$\pm$\,20.3 & 37.6\,$\pm$\,7.8 & 31.2\,$\pm$\,20.3 & 33.4\,$\pm$\,8.4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

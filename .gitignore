@@ -1,0 +1,10 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+paper_source/main_inl_before_review.tex
+paper_source/*.aux
+paper_source/*.log
+paper_source/*.bbl
+paper_source/*.blg
+paper_source/*.out

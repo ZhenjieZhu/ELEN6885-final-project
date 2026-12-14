@@ -1,0 +1,102 @@
+{
+ "args": {
+  "method": "mp_cv",
+  "pen": 0.3,
+  "demand": "high",
+  "seed": 0,
+  "episodes": 200,
+  "out": "results"
+ },
+ "mean": {
+  "avg_wait": 56.61061784446391,
+  "avg_queue": 31.612586535080908,
+  "avg_travel": 168.8808932627673,
+  "throughput": 896.1,
+  "departed": 1008.2,
+  "generated": 1084.6
+ },
+ "per_test_seed": [
+  {
+   "avg_wait": 66.30746268656716,
+   "avg_queue": 36.96006655574043,
+   "avg_travel": 191.36318407960198,
+   "throughput": 876,
+   "departed": 1005,
+   "generated": 1156
+  },
+  {
+   "avg_wait": 60.45750262329486,
+   "avg_queue": 31.95562950637826,
+   "avg_travel": 169.28646379853095,
+   "throughput": 856,
+   "departed": 953,
+   "generated": 1048
+  },
+  {
+   "avg_wait": 58.85755534167469,
+   "avg_queue": 33.91735995562951,
+   "avg_travel": 180.12223291626563,
+   "throughput": 912,
+   "departed": 1039,
+   "generated": 1104
+  },
+  {
+   "avg_wait": 58.90946502057613,
+   "avg_queue": 31.775804661487236,
+   "avg_travel": 179.83024691358025,
+   "throughput": 862,
+   "departed": 972,
+   "generated": 1079
+  },
+  {
+   "avg_wait": 53.7468958930277,
+   "avg_queue": 31.17617728531856,
+   "avg_travel": 153.29799426934096,
+   "throughput": 942,
+   "departed": 1047,
+   "generated": 1097
+  },
+  {
+   "avg_wait": 49.967117988394584,
+   "avg_queue": 28.687395891171573,
+   "avg_travel": 155.79593810444874,
+   "throughput": 925,
+   "departed": 1034,
+   "generated": 1049
+  },
+  {
+   "avg_wait": 42.34205426356589,
+   "avg_queue": 24.22228381374723,
+   "avg_travel": 141.04166666666666,
+   "throughput": 925,
+   "departed": 1032,
+   "generated": 1060
+  },
+  {
+   "avg_wait": 64.90522243713733,
+   "avg_queue": 37.20177383592018,
+   "avg_travel": 186.22437137330755,
+   "throughput": 907,
+   "departed": 1034,
+   "generated": 1103
+  },
+  {
+   "avg_wait": 59.181061394380855,
+   "avg_queue": 31.561043285238625,
+   "avg_travel": 172.50156087408948,
+   "throughput": 862,
+   "departed": 961,
+   "generated": 1060
+  },
+  {
+   "avg_wait": 51.4318407960199,
+   "avg_queue": 28.66833056017748,
+   "avg_travel": 159.3452736318408,
+   "throughput": 894,
+   "departed": 1005,
+   "generated": 1090
+  }
+ ],
+ "curve": [],
+ "wall_s": 1.7685272693634033
+}
